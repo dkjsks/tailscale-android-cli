@@ -18,10 +18,10 @@ import (
 	"tailscale.com/util/cmpver"
 )
 
-const androidReleaseRepoURL = "https://git.dkjsks.win/api/v1/repos/dkjsks/tailscale-android-cli/releases"
+const androidReleaseRepoURL = "https://api.github.com/repos/anasfanani/magisk-tailscaled/releases"
 
 // updateAndroid handles Tailscale updates on Android (Magisk/system installation).
-// Downloads release from Forgejo and extracts binaries to the configured directory.
+// Downloads release from GitHub and extracts binaries to the configured directory.
 func (up *Updater) updateAndroid() error {
 	// Get the download and extract directories
 	downloadDir, dirExtract, err := androidDirectories()
@@ -170,7 +170,7 @@ func androidDirectories() (downloadDir, extractDir string, err error) {
 	return downloadDir, extractDir, nil
 }
 
-// fetchAndroidRelease fetches release information from the Forgejo API
+// fetchAndroidRelease fetches release information from the GitHub API
 // If track is "unstable", it fetches from all releases including pre-releases
 // Otherwise, it only fetches stable releases
 func fetchAndroidRelease(repoURL, track string) (release struct {
@@ -253,7 +253,7 @@ func findAndroidAsset(release struct {
 	}
 
 	// Strip the -pre suffix from version for asset name matching
-	// Forgejo release assets are named without -pre (e.g., tailscale_1.84.3_arm64.tgz)
+	// GitHub release assets are named without -pre (e.g., tailscale_1.84.3_arm64.tgz)
 	assetVer := strings.TrimSuffix(ver, "-pre")
 	assetsName := fmt.Sprintf(`tailscale_%s_%s.tgz`, assetVer, runtime.GOARCH)
 	for _, asset := range release.Assets {
@@ -285,7 +285,7 @@ func downloadAndroidAsset(assetURL, downloadDir, ver string) (downloadPath strin
 		return "", fmt.Errorf("failed to create download directory: %w", err)
 	}
 
-	// Strip the -pre suffix from version for asset name (matches Forgejo release asset naming)
+	// Strip the -pre suffix from version for asset name (matches GitHub release asset naming)
 	assetVer := strings.TrimSuffix(ver, "-pre")
 	assetsName := fmt.Sprintf(`tailscale_%s_%s.tgz`, assetVer, runtime.GOARCH)
 	downloadPath = filepath.Join(downloadDir, assetsName)
