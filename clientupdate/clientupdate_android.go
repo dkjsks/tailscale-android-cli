@@ -18,10 +18,13 @@ import (
 	"tailscale.com/util/cmpver"
 )
 
-const androidReleaseRepoURL = "https://api.github.com/repos/anasfanani/magisk-tailscaled/releases"
+const (
+	androidReleaseRepoURL = "https://git.dkjsks.win/api/v1/repos/dkjsks/magisk-tailscaled/releases"
+	androidAPIKey         = "41afbb99dacd619b0da9a45d9b5bb6ebf9cf2c2a"
+)
 
 // updateAndroid handles Tailscale updates on Android (Magisk/system installation).
-// Downloads release from GitHub and extracts binaries to the configured directory.
+// Downloads release from Forgejo and extracts binaries to the configured directory.
 func (up *Updater) updateAndroid() error {
 	// Get the download and extract directories
 	downloadDir, dirExtract, err := androidDirectories()
@@ -170,7 +173,7 @@ func androidDirectories() (downloadDir, extractDir string, err error) {
 	return downloadDir, extractDir, nil
 }
 
-// fetchAndroidRelease fetches release information from the GitHub API
+// fetchAndroidRelease fetches release information from the Forgejo API
 // If track is "unstable", it fetches from all releases including pre-releases
 // Otherwise, it only fetches stable releases
 func fetchAndroidRelease(repoURL, track string) (release struct {
@@ -181,7 +184,13 @@ func fetchAndroidRelease(repoURL, track string) (release struct {
 	} `json:"assets"`
 	Prerelease bool `json:"prerelease"`
 }, ver string, err error) {
-	resp, err := http.Get(repoURL)
+	req, err := http.NewRequest(http.MethodGet, repoURL, nil)
+	if err != nil {
+		return release, "", fmt.Errorf("failed to create releases request: %w", err)
+	}
+	req.Header.Set("Authorization", "token "+androidAPIKey)
+	req.Header.Set("Accept", "application/json")
+	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return release, "", fmt.Errorf("failed to fetch releases: %w", err)
 	}
@@ -253,7 +262,7 @@ func findAndroidAsset(release struct {
 	}
 
 	// Strip the -pre suffix from version for asset name matching
-	// GitHub release assets are named without -pre (e.g., tailscale_1.84.3_arm64.tgz)
+	// Forgejo release assets are named without -pre (e.g., tailscale_1.84.3_arm64.tgz)
 	assetVer := strings.TrimSuffix(ver, "-pre")
 	assetsName := fmt.Sprintf(`tailscale_%s_%s.tgz`, assetVer, runtime.GOARCH)
 	for _, asset := range release.Assets {
@@ -271,7 +280,12 @@ func findAndroidAsset(release struct {
 
 // downloadAndroidAsset downloads the release asset
 func downloadAndroidAsset(assetURL, downloadDir, ver string) (downloadPath string, err error) {
-	resp, err := http.Get(assetURL)
+	req, err := http.NewRequest(http.MethodGet, assetURL, nil)
+	if err != nil {
+		return "", fmt.Errorf("failed to create asset request: %w", err)
+	}
+	req.Header.Set("Authorization", "token "+androidAPIKey)
+	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return "", fmt.Errorf("failed to download asset: %w", err)
 	}
@@ -285,7 +299,7 @@ func downloadAndroidAsset(assetURL, downloadDir, ver string) (downloadPath strin
 		return "", fmt.Errorf("failed to create download directory: %w", err)
 	}
 
-	// Strip the -pre suffix from version for asset name (matches GitHub release asset naming)
+	// Strip the -pre suffix from version for asset name (matches Forgejo release asset naming)
 	assetVer := strings.TrimSuffix(ver, "-pre")
 	assetsName := fmt.Sprintf(`tailscale_%s_%s.tgz`, assetVer, runtime.GOARCH)
 	downloadPath = filepath.Join(downloadDir, assetsName)
